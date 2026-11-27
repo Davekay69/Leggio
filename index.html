@@ -97,6 +97,8 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
 <main>
   <section class="card">
     <div class="row between"><h2>Scaletta</h2><span class="sub" id="setinfo"></span></div>
+    <div class="row" style="margin-top:12px"><select id="sel" aria-label="Scegli la scaletta" style="flex:1 1 220px;min-height:48px;font-size:18px;font-weight:700;border:1px solid var(--line);border-radius:10px;background:var(--bg);padding:0 12px"></select>
+      <div class="row"><button id="snew">+ Nuova</button><button id="sdup">Duplica</button><button id="sren">Rinomina</button><button id="sdel">Elimina</button></div></div>
     <ol class="set" id="set"></ol>
     <div class="row" style="margin-top:14px"><button class="pri big" id="go">▶ Inizia concerto</button><button id="clr">Svuota scaletta</button></div>
     <p class="tip">Sul palco: tocca la metà alta o bassa dello schermo per scorrere di una pagina, il pulsante rosso avvia lo scorrimento automatico. Pedaliere Bluetooth: frecce/PagGiù scorrono, Spazio avvia o ferma. Per evitare che lo schermo si spenga: Impostazioni › Schermo e luminosità › Blocco automatico › Mai.</p>
@@ -126,6 +128,12 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
   <p class="sub" style="margin:0">Copia questo testo e conservalo (Note, email…). Per ripristinare o spostare i brani su un altro dispositivo, incollalo qui e premi Importa.</p>
   <textarea id="bkt" spellcheck="false" style="min-height:30vh"></textarea>
   <div class="row"><button id="bkc">Copia</button><button class="pri" id="bki">Importa</button><label for="bkf" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer">Importa da file…</label><input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0"></div>
+</div></div>
+
+<div class="sheet" id="nm"><div class="card">
+  <div class="row between"><h2 id="nmh">Nuova scaletta</h2><button class="ghost ico" id="nmx" aria-label="Chiudi">✕</button></div>
+  <label>Nome<input type="text" id="nmi" placeholder="Es. Teatro, 14 dicembre"></label>
+  <div class="row"><button class="pri" id="nms">Salva</button></div>
 </div></div>
 
 <div id="stage">
@@ -181,18 +189,21 @@ e io [Re]canto senza [Mim]guardare
 
 [Finale]
 Sol  Re  Mim  Do  Sol`};
-let S={songs:[SAMPLE],set:['esempio']};
+let S={songs:[SAMPLE],sets:[{id:'s1',name:'Concerto',songs:['esempio']}],cur:'s1'};
+function norm(){if(!Array.isArray(S.sets)||!S.sets.length)S.sets=[{id:'s1',name:'Scaletta',songs:Array.isArray(S.set)?S.set:[]}];delete S.set;for(const x of S.sets){if(!Array.isArray(x.songs))x.songs=[];x.name=String(x.name||'Senza nome')}if(!S.sets.some(x=>x.id===S.cur))S.cur=S.sets[0].id}
+const cs=()=>S.sets.find(x=>x.id===S.cur)||S.sets[0];
 let docRef=null,saveT=null,editing=null;
 
-function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS));if(v&&Array.isArray(v.songs))S=v}catch(e){}}
+function loadLocal(){try{const v=JSON.parse(localStorage.getItem(LS));if(v&&Array.isArray(v.songs))S=v}catch(e){}norm()}
 function saveLocal(){try{localStorage.setItem(LS,JSON.stringify(S))}catch(e){}}
 function persist(){saveLocal();if(!docRef)return;clearTimeout(saveT);$('sync').textContent='Salvataggio…';
-  saveT=setTimeout(async()=>{try{await docRef.set({songs:S.songs,set:S.set,at:Date.now()});$('sync').textContent='Salvato nel tuo account'}catch(e){$('sync').textContent='Salvato solo su questo iPad'}},1200)}
+  saveT=setTimeout(async()=>{try{await docRef.set({songs:S.songs,sets:S.sets,cur:S.cur,at:Date.now()});$('sync').textContent='Salvato nel tuo account'}catch(e){$('sync').textContent='Salvato solo su questo iPad'}},1200)}
 function toast(m){const t=$('toast');t.textContent=m;t.style.display='block';clearTimeout(t._t);t._t=setTimeout(()=>t.style.display='none',2200)}
 const byId=id=>S.songs.find(s=>s.id===id);
 
 function render(){
-  const set=S.set.map(byId).filter(Boolean);
+  const set=cs().songs.map(byId).filter(Boolean);
+  $('sel').innerHTML=S.sets.map(x=>`<option value="${esc(x.id)}"${x.id===S.cur?' selected':''}>${esc(x.name)} (${x.songs.filter(byId).length})</option>`).join('');
   $('setinfo').textContent=set.length?set.length+(set.length===1?' brano':' brani'):'';
   $('set').innerHTML=set.length?set.map((s,i)=>`<li><div><div class="s-t">${esc(s.title||'Senza titolo')}</div><div class="s-m">${esc([s.artist,s.key,s.bpm&&s.bpm+' bpm'].filter(Boolean).join(' · '))}</div></div>
     <div class="tools"><button class="ghost ico" data-a="up" data-i="${i}" aria-label="Sposta su">↑</button><button class="ghost ico" data-a="dn" data-i="${i}" aria-label="Sposta giù">↓</button><button class="ghost ico" data-a="play" data-i="${i}" aria-label="Apri">▶</button><button class="ghost ico" data-a="rm" data-i="${i}" aria-label="Togli dalla scaletta">✕</button></div></li>`).join('')
@@ -200,21 +211,34 @@ function render(){
   const q=$('q').value.trim().toLowerCase();
   const lib=S.songs.filter(s=>!q||(s.title+' '+s.artist).toLowerCase().includes(q)).sort((a,b)=>(a.title||'').localeCompare(b.title||'','it'));
   $('lib').innerHTML=lib.length?lib.map(s=>`<li><button class="pick" data-e="${esc(s.id)}"><div class="s-t">${esc(s.title||'Senza titolo')}</div><div class="s-m">${esc(s.artist||'')}</div></button>
-    <button data-add="${esc(s.id)}">${S.set.includes(s.id)?'In scaletta':'+ Scaletta'}</button></li>`).join('')
+    <button data-add="${esc(s.id)}">${cs().songs.includes(s.id)?'In scaletta':'+ Scaletta'}</button></li>`).join('')
     :`<li class="empty" style="display:block">${q?'Nessun brano trovato.':'Nessun brano. Premi “+ Nuovo brano”.'}</li>`;
 }
-$('set').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,a=b.dataset.a,v=S.set.map(byId).filter(Boolean).map(s=>s.id);
+$('set').onclick=e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.i,a=b.dataset.a,v=cs().songs.map(byId).filter(Boolean).map(s=>s.id);
   if(a==='up'&&i>0)[v[i-1],v[i]]=[v[i],v[i-1]];
   if(a==='dn'&&i<v.length-1)[v[i+1],v[i]]=[v[i],v[i+1]];
   if(a==='rm')v.splice(i,1);
-  if(a==='play'){S.set=v;perform(i);return}
-  S.set=v;persist();render()};
+  if(a==='play'){cs().songs=v;perform(i);return}
+  cs().songs=v;persist();render()};
 $('lib').onclick=e=>{const b=e.target.closest('button');if(!b)return;
-  if(b.dataset.add){const id=b.dataset.add;if(S.set.includes(id))S.set=S.set.filter(x=>x!==id);else S.set.push(id);persist();render()}
+  if(b.dataset.add){const id=b.dataset.add;if(cs().songs.includes(id))cs().songs=cs().songs.filter(x=>x!==id);else cs().songs.push(id);persist();render()}
   else if(b.dataset.e)openEd(byId(b.dataset.e))};
 $('q').oninput=render;
-$('clr').onclick=()=>{if(!S.set.length)return;if($('clr').dataset.sure){S.set=[];persist();render();delete $('clr').dataset.sure;$('clr').textContent='Svuota scaletta'}else{$('clr').dataset.sure=1;$('clr').textContent='Tocca ancora per confermare';setTimeout(()=>{delete $('clr').dataset.sure;$('clr').textContent='Svuota scaletta'},3000)}};
-$('go').onclick=()=>{if(!S.set.map(byId).filter(Boolean).length){toast('Aggiungi almeno un brano alla scaletta');return}perform(0)};
+$('sel').onchange=e=>{S.cur=e.target.value;persist();render()};
+let nmMode='';
+function askName(m){nmMode=m;$('nmh').textContent={new:'Nuova scaletta',dup:'Duplica scaletta',ren:'Rinomina scaletta'}[m];
+  $('nmi').value=m==='new'?'':m==='dup'?cs().name+' (copia)':cs().name;$('nm').classList.add('on');setTimeout(()=>$('nmi').focus(),50)}
+$('snew').onclick=()=>askName('new');$('sdup').onclick=()=>askName('dup');$('sren').onclick=()=>askName('ren');
+$('nmx').onclick=()=>$('nm').classList.remove('on');
+$('nmi').onkeydown=e=>{if(e.key==='Enter')$('nms').click()};
+$('nms').onclick=()=>{const n=$('nmi').value.trim()||'Senza nome';
+  if(nmMode==='ren')cs().name=n;else{const x={id:uid(),name:n,songs:nmMode==='dup'?cs().songs.slice():[]};S.sets.push(x);S.cur=x.id}
+  $('nm').classList.remove('on');persist();render();toast(nmMode==='ren'?'Scaletta rinominata':'Scaletta creata')};
+$('sdel').onclick=()=>{const b=$('sdel');if(S.sets.length<2){toast('Deve restare almeno una scaletta');return}
+  if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Conferma';setTimeout(()=>{delete b.dataset.sure;b.textContent='Elimina'},3000);return}
+  const n=cs().name;S.sets=S.sets.filter(x=>x!==cs());S.cur=S.sets[0].id;delete b.dataset.sure;b.textContent='Elimina';persist();render();toast('Eliminata “'+n+'” (i brani restano)')};
+$('clr').onclick=()=>{if(!cs().songs.length)return;if($('clr').dataset.sure){cs().songs=[];persist();render();delete $('clr').dataset.sure;$('clr').textContent='Svuota scaletta'}else{$('clr').dataset.sure=1;$('clr').textContent='Tocca ancora per confermare';setTimeout(()=>{delete $('clr').dataset.sure;$('clr').textContent='Svuota scaletta'},3000)}};
+$('go').onclick=()=>{if(!cs().songs.map(byId).filter(Boolean).length){toast('Aggiungi almeno un brano alla scaletta');return}perform(0)};
 
 /* editor */
 function openEd(s){editing=s||null;$('edh').textContent=s?'Modifica brano':'Nuovo brano';
@@ -227,10 +251,10 @@ $('edx').onclick=()=>$('ed').classList.remove('on');
 $('eds').onclick=()=>{saveEd();$('ed').classList.remove('on');toast('Brano salvato')};
 $('edp').onclick=()=>{const s=saveEd();$('ed').classList.remove('on');perform(0,[s.id])};
 $('edd').onclick=()=>{const b=$('edd');if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Conferma eliminazione';return}
-  S.songs=S.songs.filter(x=>x!==editing);S.set=S.set.filter(x=>x!==editing.id);persist();render();$('ed').classList.remove('on');toast('Brano eliminato')};
+  S.songs=S.songs.filter(x=>x!==editing);for(const x of S.sets)x.songs=x.songs.filter(y=>y!==editing.id);persist();render();$('ed').classList.remove('on');toast('Brano eliminato')};
 
 /* backup */
-$('bk').onclick=()=>{$('bkt').value=JSON.stringify({songs:S.songs,set:S.set});$('bks').classList.add('on')};
+$('bk').onclick=()=>{$('bkt').value=JSON.stringify({songs:S.songs,sets:S.sets,cur:S.cur});$('bks').classList.add('on')};
 $('bkx').onclick=()=>$('bks').classList.remove('on');
 $('bkc').onclick=async()=>{try{await navigator.clipboard.writeText($('bkt').value);toast('Copiato')}catch(e){$('bkt').select();toast('Seleziona e copia il testo')}};
 $('bkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$('bkt').value=await f.text();$('bki').click()}catch(err){toast('File non leggibile')}e.target.value=''};
@@ -238,7 +262,8 @@ $('bki').onclick=()=>{try{const v=JSON.parse($('bkt').value);if(!Array.isArray(v
   const ids=new Set(S.songs.map(s=>s.id));let n=0;
   for(const s of v.songs){if(!s||typeof s!=='object')continue;const c={id:String(s.id||uid()),title:String(s.title||'Senza titolo'),artist:String(s.artist||''),key:String(s.key||''),bpm:+s.bpm||'',speed:+s.speed||30,size:+s.size||44,text:String(s.text||'')};
     if(ids.has(c.id))Object.assign(byId(c.id),c);else{S.songs.push(c);ids.add(c.id)}n++}
-  if(Array.isArray(v.set))S.set=v.set.map(String).filter(id=>ids.has(id));
+  if(Array.isArray(v.sets))for(const x of v.sets){if(!x||!Array.isArray(x.songs))continue;const c={id:String(x.id||uid()),name:String(x.name||'Senza nome'),songs:x.songs.map(String).filter(id=>ids.has(id))};const o=S.sets.find(y=>y.id===c.id);if(o)Object.assign(o,c);else S.sets.push(c)}
+  else if(Array.isArray(v.set)&&v.set.length)S.sets.push({id:uid(),name:'Scaletta importata',songs:v.set.map(String).filter(id=>ids.has(id))});
   persist();render();$('bks').classList.remove('on');toast(n+' brani importati')}catch(e){toast('Testo non valido')}};
 
 /* lyrics formatting */
@@ -274,7 +299,7 @@ function page(d){const s=cur();if(d>0&&sc.scrollTop>=sc.scrollHeight-sc.clientHe
 function quiet(){clearTimeout(quietT);quietT=setTimeout(()=>{if(playing)$('stage').classList.add('quiet')},2500)}
 function wakeUi(){$('stage').classList.remove('quiet');quiet()}
 async function lockOn(){try{wake=await navigator.wakeLock?.request('screen')}catch(e){wake=null}}
-async function perform(i,ids){list=ids||S.set.filter(byId);idx=i;$('stage').classList.add('on');document.body.style.overflow='hidden';show();wakeUi();lockOn();
+async function perform(i,ids){list=ids||cs().songs.filter(byId);idx=i;$('stage').classList.add('on');document.body.style.overflow='hidden';show();wakeUi();lockOn();
   try{await document.documentElement.requestFullscreen?.()}catch(e){}}
 function exitPerf(){stop();$('stage').classList.remove('on');document.body.style.overflow='';try{wake?.release()}catch(e){}wake=null;try{document.fullscreenElement&&document.exitFullscreen()}catch(e){}render()}
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible'&&$('stage').classList.contains('on'))lockOn()});
