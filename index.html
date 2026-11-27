@@ -125,7 +125,7 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
   <div class="row between"><h2>Backup dei brani</h2><button class="ghost ico" id="bkx" aria-label="Chiudi">✕</button></div>
   <p class="sub" style="margin:0">Copia questo testo e conservalo (Note, email…). Per ripristinare o spostare i brani su un altro dispositivo, incollalo qui e premi Importa.</p>
   <textarea id="bkt" spellcheck="false" style="min-height:30vh"></textarea>
-  <div class="row"><button id="bkc">Copia</button><button class="pri" id="bki">Importa</button></div>
+  <div class="row"><button id="bkc">Copia</button><button class="pri" id="bki">Importa</button><label for="bkf" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer">Importa da file…</label><input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0"></div>
 </div></div>
 
 <div id="stage">
@@ -233,6 +233,7 @@ $('edd').onclick=()=>{const b=$('edd');if(!b.dataset.sure){b.dataset.sure=1;b.te
 $('bk').onclick=()=>{$('bkt').value=JSON.stringify({songs:S.songs,set:S.set});$('bks').classList.add('on')};
 $('bkx').onclick=()=>$('bks').classList.remove('on');
 $('bkc').onclick=async()=>{try{await navigator.clipboard.writeText($('bkt').value);toast('Copiato')}catch(e){$('bkt').select();toast('Seleziona e copia il testo')}};
+$('bkf').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{$('bkt').value=await f.text();$('bki').click()}catch(err){toast('File non leggibile')}e.target.value=''};
 $('bki').onclick=()=>{try{const v=JSON.parse($('bkt').value);if(!Array.isArray(v.songs))throw 0;
   const ids=new Set(S.songs.map(s=>s.id));let n=0;
   for(const s of v.songs){if(!s||typeof s!=='object')continue;const c={id:String(s.id||uid()),title:String(s.title||'Senza titolo'),artist:String(s.artist||''),key:String(s.key||''),bpm:+s.bpm||'',speed:+s.speed||30,size:+s.size||44,text:String(s.text||'')};
