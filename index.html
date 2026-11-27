@@ -70,8 +70,9 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
 #scroller{position:absolute;inset:0;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:calc(env(safe-area-inset-top) + 76px) max(5vw,24px) 60vh}
 #lyr{max-width:1100px;margin:0 auto;white-space:pre-wrap;overflow-wrap:anywhere}
 #lyr .l{min-height:1em}
-#lyr .sec{color:#9fb0ff;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:80%;font-weight:800;font-size:.62em;letter-spacing:.02em;margin-top:.9em}
+#lyr .sec{color:#9a9a9a;font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:80%;font-weight:800;font-size:.62em;letter-spacing:.02em;margin-top:.9em}
 #lyr .ch{color:#ff7a6e;font-weight:700;font-size:.78em}
+#lyr .y{color:#ffe14d;font-weight:700}#lyr .o{color:#ffb070}#lyr .a{color:#9fe7ff;font-weight:700}#lyr .n{color:#8a8a8a;font-style:italic}
 #lyr .ic{color:#ff7a6e;font-weight:700;font-size:.6em;vertical-align:.55em;padding:0 .08em}
 #lyr .hd{font-family:"Avenir Next Condensed","Arial Narrow",sans-serif;font-stretch:80%;font-weight:800;font-size:1.2em;line-height:1.05;margin-bottom:.15em}
 #lyr .hm{color:#9d99a8;font-size:.5em;margin-bottom:1.2em}
@@ -118,7 +119,7 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
     <label>Tonalità<input type="text" id="fK" placeholder="Sol"></label>
     <label>BPM<input type="number" id="fB" inputmode="numeric"></label>
   </div>
-  <label>Testo — scrivi [Strofa], [Ritornello]… su una riga per le sezioni; accordi su righe proprie (Do Sol Lam Fa) o dentro il testo come [Am]
+  <label>Testo — scrivi [Strofa], [Ritornello]… su una riga per le sezioni; accordi su righe proprie (Do Sol Lam Fa) o dentro il testo come [Am]. Colori: inizia la riga con ! giallo (ritornello), &gt; azzurro, ~ arancio, % nota grigia
     <textarea id="fX" spellcheck="false"></textarea></label>
   <div class="row between"><button id="edd">Elimina</button><div class="row"><button id="edp">Prova a schermo</button><button class="pri" id="eds">Salva</button></div></div>
 </div></div>
@@ -127,7 +128,7 @@ textarea{min-height:42vh;font-family:ui-monospace,Menlo,monospace;font-size:16px
   <div class="row between"><h2>Backup dei brani</h2><button class="ghost ico" id="bkx" aria-label="Chiudi">✕</button></div>
   <p class="sub" style="margin:0">Copia questo testo e conservalo (Note, email…). Per ripristinare o spostare i brani su un altro dispositivo, incollalo qui e premi Importa.</p>
   <textarea id="bkt" spellcheck="false" style="min-height:30vh"></textarea>
-  <div class="row"><button id="bkc">Copia</button><button class="pri" id="bki">Importa</button><label for="bkf" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer">Importa da file…</label><input type="file" id="bkf" accept=".json,.txt,application/json,text/plain" style="position:absolute;width:1px;height:1px;opacity:0"></div>
+  <div class="row"><button id="bkc">Copia</button><button class="pri" id="bki">Importa</button><label for="bkf" style="display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:10px;font-weight:700;color:var(--ink);cursor:pointer">Importa da file…</label><input type="file" id="bkf" style="position:absolute;width:1px;height:1px;opacity:0"></div>
 </div></div>
 
 <div class="sheet" id="nm"><div class="card">
@@ -270,11 +271,11 @@ $('bki').onclick=()=>{try{const v=JSON.parse($('bkt').value);if(!Array.isArray(v
 const CH=/^[A-G](#|b)?(m|maj|min|dim|aug|sus|add)?\d*(\/[A-G](#|b)?)?$|^(Do|Re|Mi|Fa|Sol|La|Si)(#|b)?(m|maj|min|dim|aug|sus|add)?\d*(\/(Do|Re|Mi|Fa|Sol|La|Si)(#|b)?)?$/;
 function fmt(s){
   const head=`<div class="hd">${esc(s.title)}</div><div class="hm">${esc([s.artist,s.key&&'Tonalità '+s.key,s.bpm&&s.bpm+' bpm'].filter(Boolean).join(' · '))}</div>`;
-  return head+String(s.text||'').split(/\r?\n/).map(l=>{const t=l.trim();
-    if(/^\[[^\]]+\]$/.test(t)&&!CH.test(t.slice(1,-1)))return`<div class="l sec">${esc(t.slice(1,-1))}</div>`;
+  return head+String(s.text||'').split(/\r?\n/).map(l=>{const m=/^\s*([!~>%])/.exec(l),k=m?{'!':' y','~':' o','>':' a','%':' n'}[m[1]]:'';if(m)l=l.replace(/^\s*[!~>%]/,'');const t=l.trim();
+    if(/^\[[^\]]+\]$/.test(t)&&!CH.test(t.slice(1,-1)))return`<div class="l sec${k}">${esc(t.slice(1,-1))}</div>`;
     const tok=t.split(/\s+/).filter(Boolean);
-    if(tok.length&&tok.every(w=>CH.test(w.replace(/[|()]/g,''))||/^[|()-]+$/.test(w)))return`<div class="l ch">${esc(l)}</div>`;
-    return`<div class="l">${esc(l).replace(/\[([^\]]{1,10})\]/g,'<span class="ic">$1</span>')||' '}</div>`}).join('')}
+    if(tok.length&&tok.every(w=>CH.test(w.replace(/[|()]/g,''))||/^[|()-]+$/.test(w)))return`<div class="l ch${k}">${esc(l)}</div>`;
+    return`<div class="l${k}">${esc(l).replace(/\[([^\]]{1,10})\]/g,'<span class="ic">$1</span>')||' '}</div>`}).join('')}
 
 /* performance */
 let list=[],idx=0,playing=false,last=0,acc=0,raf=0,quietT=0,wake=null,countT=0;
